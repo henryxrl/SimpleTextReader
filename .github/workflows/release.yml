@@ -2,28 +2,36 @@ name: Release
 
 # 推送 v* tag 时，把网站需要的文件打包，发布为 GitHub Release。
 # 服务器定时检查 releases/latest，发现新版本后下载、校验 sha256 并切换。
+# 也可以手动运行，为已有的 tag 补发或重新上传 Release。
 
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要发布的已有 tag，例如 v1.6.9.4"
+        required: true
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
 
       - name: Check tag matches version.json
         run: |
