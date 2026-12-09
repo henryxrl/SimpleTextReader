@@ -1,36 +1,68 @@
-name: Release Static File To CDN
+name: Release
+
+# 推送 v* tag 时，把网站需要的文件打包，发布为 GitHub Release。
+# 服务器定时检查 releases/latest，发现新版本后下载、校验 sha256 并切换。
 
 on:
   push:
     tags:
-      - v*
-      - V*
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  push_to_cdn:
-    name: Release Static File To CDN
+  release:
     runs-on: ubuntu-latest
     env:
-      RELEASE_VERSION: 5.2.1
-      DOCKER_CHAIN_NAME: optimism
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v2
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-      - name: Install Azure Tools
-        id: meta
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check tag matches version.json
         run: |
-            curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash
-            wget https://aka.ms/downloadazcopy-v10-linux && tar -xvf downloadazcopy-v10-linux && sudo cp ./azcopy_linux_amd64_*/azcopy /usr/bin/
-            rm -rf azcopy_linux_amd64_*
-      - name: Login To Azure
-        id: login
+          version="$(jq -r .version version.json)"
+          if [ "v${version}" != "${TAG}" ]; then
+            echo "::error::tag ${TAG} does not match version.json (${version})"
+            exit 1
+          fi
+
+      - name: Build package
         run: |
-            az login --service-principal -u ${{ secrets.AZURE_APPLICATION_ID }} -p ${{ secrets.AZURE_CLIENT_SECRECT }} --tenant ${{ secrets.AZURE_TENANT_ID }}
-            export AZCOPY_SPA_CLIENT_SECRET=${{ secrets.AZURE_CLIENT_SECRECT }}
-            azcopy login --service-principal --application-id ${{ secrets.AZURE_APPLICATION_ID }} --tenant-id ${{ secrets.AZURE_TENANT_ID }}
-      - name: Upload File To CDN
-        id: upload
+          # 只打包网站运行需要的文件。
+          # 文件保留检出时的修改时间：nginx 的 ETag 由修改时间和大小组成，不要统一成固定值。
+          pkg="simpletextreader-${TAG}.tar.gz"
+          tar -czf "${pkg}" index.html version.json help.json client shared
+          sha256sum "${pkg}" > "${pkg}.sha256"
+          cat "${pkg}.sha256"
+          ls -l "${pkg}"
+
+      - name: Write release notes
         run: |
-          azcopy cp --recursive --exclude-path '.git;.github' './*' 'https://simpletextreader.blob.core.windows.net/$web'
-          az cdn endpoint purge --resource-group kube-group --name simpletextreader --profile-name simpletextreader --content-paths "/*" --no-wait
+          version="${TAG#v}"
+          jq -r --arg v "${version}" '
+            .changelog[$v] as $c
+            | if $c == null then "" else
+                "\($c.date)\n\n"
+                + ($c.changes.zh | map("- " + .) | join("\n"))
+                + "\n\n"
+                + ($c.changes.en | map("- " + .) | join("\n"))
+              end
+          ' version.json > notes.md
+          cat notes.md
+
+      - name: Publish release
+        run: |
+          pkg="simpletextreader-${TAG}.tar.gz"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${pkg}" "${pkg}.sha256" --clobber
+          else
+            gh release create "${TAG}" "${pkg}" "${pkg}.sha256" \
+              --title "${TAG}" --notes-file notes.md --verify-tag
+          fi
