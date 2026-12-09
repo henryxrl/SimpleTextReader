@@ -50,7 +50,7 @@
 
 测试: [https://beta.yijian.app](https://beta.yijian.app)
 
-非常感谢 [CataeroGong](https://github.com/cataerogong) 大佬的热心帮助以及 [Manjusaka](https://github.com/Zheaoli) 大佬帮忙托管易笺！鞠躬！
+非常感谢 [CataeroGong](https://github.com/cataerogong) 大佬的热心帮助以及 [Manjusaka](https://github.com/Zheaoli) 大佬曾经帮忙托管易笺！鞠躬！
 
 ## 特性
 

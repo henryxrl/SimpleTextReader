@@ -50,7 +50,7 @@ Official site: [https://reader.yijian.app](https://reader.yijian.app)
 
 Beta site: [https://beta.yijian.app](https://beta.yijian.app)
 
-Big thanks to [CataeroGong](https://github.com/cataerogong) for his amazing help and [Manjusaka](https://github.com/Zheaoli) for hosting SimpleTextReader! Really appreciate it!
+Big thanks to [CataeroGong](https://github.com/cataerogong) for his amazing help and [Manjusaka](https://github.com/Zheaoli) for previously hosting SimpleTextReader! Really appreciate it!
 
 ## Highlights
 
